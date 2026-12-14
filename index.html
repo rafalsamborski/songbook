@@ -73,6 +73,10 @@ dialog::backdrop{background:#0009}
 textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 #menu{display:none}
+.tabs{display:flex;gap:6px;margin:4px 0 8px}.tabs button{flex:1}.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b0d03;font-weight:700}
+.let{font:600 14px Archivo,sans-serif;color:var(--ch);padding:10px 10px 2px;position:sticky;top:0;background:var(--bg)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;font-weight:700}
+details summary:hover{background:var(--panel)}details .list{padding-left:10px}
 .bm{display:inline-block;padding:10px 16px;border-radius:10px;background:var(--acc);color:#1b0d03;font-weight:700;text-decoration:none;cursor:grab}
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}aside{display:none;position:static;max-height:none}aside.open{display:block}#menu{display:inline-block}.ctl{top:62px}}
 </style>
@@ -81,7 +85,6 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
 <header><div class="bar">
   <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c2 6 8 8 8 15a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 5 3 5-1-5 0-9 1-12z" fill="#ff7a1a"/><path d="M16 15c1 3 4 4 4 7a4 4 0 0 1-8 0c0-2 2-4 4-7z" fill="#ffd27a"/><path d="M5 29l22-4M27 29L5 25" stroke="#8a5a3c" stroke-width="2.5" stroke-linecap="round"/></svg>Śpiewnik</div>
   <button id="menu" aria-controls="side">Piosenki</button>
-  <button id="add" class="pri">Dodaj piosenkę</button>
 </div></header>
 
 <div class="wrap">
@@ -90,17 +93,9 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
   <input id="q" type="search" placeholder="np. sokoły">
   <h2>Proponowane teraz</h2>
   <ul class="list rec" id="recs"></ul>
-  <h2>Wszystkie piosenki</h2>
+  <h2>Wszystkie piosenki <span class="note" id="cnt"></span></h2>
+  <div class="tabs" role="group" aria-label="Układ listy"><button id="gAz">A–Z</button><button id="gAr">Wykonawcy</button></div>
   <ul class="list" id="songs"></ul>
-  <h2>Twoja biblioteka</h2>
-  <p class="note" style="margin:0 0 8px">Przeciągnij ten przycisk na pasek zakładek. Potem na stronie z piosenką (np. wywrota, UG) kliknij zakładkę, a piosenka otworzy się tutaj gotowa do zapisu.</p>
-  <p><a id="bm" class="bm" href="#">Do śpiewnika</a></p>
-  <p class="row" style="margin-top:0"><button id="exp">Eksportuj bibliotekę</button><label class="note">Importuj plik biblioteki: <input type="file" id="imp" accept=".json"></label></p>
-  <p class="note" id="libinfo"></p>
-  <h2>Historia grania</h2>
-  <ul class="list" id="hist"></ul>
-  <p><button id="clr">Wyczyść historię</button></p>
-  <p class="note">Wbudowane piosenki to utwory z domeny publicznej. Piosenki dodane przez Ciebie są zapisane tylko w tej przeglądarce i w Twoich plikach eksportu. Akordy pisane kursywą zostały uzupełnione automatycznie na podstawie pierwszej zwrotki.</p>
 </aside>
 
 <main id="main">
@@ -108,12 +103,11 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
   <div class="ctl" id="ctl">
     <button id="play" class="pri">▶ Graj</button>
     
-    <div class="grp" title="Tempo przewijania"><button id="sl" aria-label="Wolniej">−</button><span>tempo<br><b id="spd">100%</b></span><button id="sf" aria-label="Szybciej">+</button></div>
+    <div class="grp" title="Prędkość przewijania"><button id="sl" aria-label="Wolniej">−</button><span>przewij.<br><b id="spd">100%</b></span><button id="sf" aria-label="Szybciej">+</button></div>
     <div class="grp" title="Transpozycja"><button id="td" aria-label="Transponuj w dół">♭</button><span>ton.<br><b id="tr">0</b></span><button id="tu" aria-label="Transponuj w górę">♯</button></div>
     <div class="grp"><button id="fd" aria-label="Mniejsza czcionka">A−</button><button id="fu" aria-label="Większa czcionka">A+</button></div>
     <button id="nt" title="Notacja akordów">H / B</button>
     <button id="wl">Nie wygaszaj ekranu</button>
-    <button id="ed">Edytuj</button>
     
     <div class="prog"><i id="pb"></i></div>
   </div>
@@ -122,22 +116,6 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
 </main>
 </div>
 
-<dialog id="dlg">
-  <form id="frm" method="dialog">
-    <h2 style="margin:0 0 6px;font:800 26px Archivo,sans-serif" id="dlgT">Dodaj piosenkę</h2>
-    <p class="note" style="margin:0 0 10px">Wklej ChordPro (<code>[Am]tekst</code>, <code>{soc}</code>…<code>{eoc}</code>) albo zwykły zapis z akordami nad tekstem. Linie <code>{title:}</code> i <code>{artist:}</code> są opcjonalne. Akordy wystarczy podać przy pierwszej zwrotce i pierwszym refrenie, a <code>{chorus}</code> powtarza refren.</p>
-    <textarea id="src" spellcheck="false"></textarea>
-    <div class="row">
-      <label class="note">Albo wczytaj plik .txt / .cho / .pro: <input type="file" id="file" accept=".txt,.cho,.pro,.chopro,.crd"></label>
-    </div>
-    <div class="row">
-      <button class="pri" id="save" value="save">Zapisz</button>
-      <button value="cancel" formnovalidate>Anuluj</button>
-      <button type="button" id="del" style="margin-left:auto">Usuń piosenkę</button>
-    </div>
-    <p class="note" id="err"></p>
-  </form>
-</dialog>
 
 <script>
 {
@@ -373,11 +351,21 @@ function recommend(n=3){
 function li(s,sub,on){return `<li><button data-id="${esc(s.id)}" ${cur&&cur.id===s.id&&on?'aria-current="true"':''}>${esc(s.meta.title)}<small>${esc(sub)}</small></button></li>`}
 function side(){
   const q=$('q').value.trim().toLowerCase();
-  $('songs').innerHTML=songs.filter(s=>!q||(s.meta.title+' '+s.meta.artist).toLowerCase().includes(q)||s.plain.includes(q))
-    .sort((a,b)=>a.meta.title.localeCompare(b.meta.title,'pl')).map(s=>li(s,s.meta.artist+(s.own?' · własna':''),1)).join('')||'<li class="note">Nic nie znaleziono.</li>';
+  const list=songs.filter(s=>!q||(s.meta.title+' '+s.meta.artist).toLowerCase().includes(q)||s.plain.includes(q))
+    .sort((a,b)=>a.meta.title.localeCompare(b.meta.title,'pl'));
+  $('cnt').textContent='('+list.length+')';
+  const byArtist=prefs.group==='artist';
+  $('gAz').setAttribute('aria-pressed',!byArtist);$('gAr').setAttribute('aria-pressed',byArtist);
+  let html='';
+  if(byArtist){
+    const g=new Map();for(const s of list){const a=s.meta.artist||'Bez wykonawcy';if(!g.has(a))g.set(a,[]);g.get(a).push(s)}
+    html=[...g.keys()].sort((a,b)=>a.localeCompare(b,'pl')).map(a=>{const ss=g.get(a),open=q||ss.some(s=>cur&&s.id===cur.id);
+      return `<li><details${open?' open':''}><summary>${esc(a)} <span class="note">${ss.length}</span></summary><ul class="list">${ss.map(s=>li(s,s.own?'własna':'',1)).join('')}</ul></details></li>`}).join('');
+  }else{let last='';
+    for(const s of list){const L=(s.meta.title.trim()[0]||'#').toLocaleUpperCase('pl');if(L!==last){html+=`<li class="let">${esc(L)}</li>`;last=L}html+=li(s,s.meta.artist+(s.own?' · własna':''),1)}}
+  $('songs').innerHTML=html||'<li class="note">Nic nie znaleziono.</li>';
   $('recs').innerHTML=recommend().map(r=>li(r.s,r.why)).join('');
-  const fmt=new Intl.DateTimeFormat('pl',{weekday:'short',hour:'2-digit',minute:'2-digit'});
-  $('hist').innerHTML=hist.slice(-8).reverse().map(h=>{const s=songs.find(x=>x.id===h.id);return s?li(s,fmt.format(h.ts)):''}).join('')||'<li class="note">Jeszcze nic. Piosenka trafia tu po 45 s grania.</li>'}
+}
 function song(){
   const sh=shift-capo,pl=prefs.pl;
   $('song').innerHTML=cur.secs.map(s=>{
@@ -396,7 +384,7 @@ function open(id){
   $('t').textContent=s.meta.title;
   $('meta').textContent=s.meta.artist;
   document.documentElement.style.setProperty('--b',(s.meta.tempo?60/s.meta.tempo:.6)+'s');
-  $('ed').hidden=!s.own;song();next();side();window.scrollTo(0,0);$('side').classList.remove('open');
+  song();next();side();window.scrollTo(0,0);$('side').classList.remove('open');
   if(location.hash!=='#'+s.id)history.replaceState(null,'','#'+s.id);
   clearTimeout(playTimer);playTimer=setTimeout(()=>mark(s.id),45000)}
 function mark(id){if(hist.at(-1)?.id===id&&Date.now()-hist.at(-1).ts<15*60e3)return;hist.push({id,ts:Date.now()});hist=hist.slice(-500);store.set('hist',hist);side();next()}
@@ -416,50 +404,11 @@ function tick(t){
 function play(){if(raf)return stop();pos=scrollY;lastSet=scrollY;t0=0;raf=requestAnimationFrame(tick);$('play').textContent='❚❚ Pauza';$('ctl').classList.add('playing')}
 function stop(){cancelAnimationFrame(raf);raf=0;$('play').textContent='▶ Graj';$('ctl').classList.remove('playing')}
 
-/* ---------- editor ---------- */
-let editing=null;
-function edit(s){editing=s;$('dlgT').textContent=s?'Edytuj piosenkę':'Dodaj piosenkę';$('src').value=s?s.src:'{title: }\n{artist: }\n\n';$('del').hidden=!s;$('err').textContent='';$('dlg').showModal();$('src').focus()}
-$('frm').addEventListener('submit',e=>{
-  if(e.submitter?.value!=='save')return;
-  const src=$('src').value;const p=parse(src);
-  if(!p.secs.length){e.preventDefault();$('err').textContent='Nie widzę tekstu piosenki.';return}
-  const id=editing?editing.id:'u-'+Date.now().toString(36);
-  user=user.filter(u=>u.id!==id);user.push({id,src});store.set('user',user);load();open(id)});
-$('del').onclick=()=>{if(!editing)return;user=user.filter(u=>u.id!==editing.id);store.set('user',user);$('dlg').close();load();open(songs[0].id)};
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;let t=await f.text();
-  if(!/\{title/i.test(t))t='{title: '+f.name.replace(/\.[^.]+$/,'')+'}\n'+t;$('src').value=t};
-
-
-/* ---------- personal import: bookmarklet + library export/import ---------- */
-const APP=location.origin+location.pathname;
-const BM=`(()=>{const S=String(getSelection()).trim();let t='';const r=document.querySelector('.interpretation-content');
-if(S.length>30)t=S;else if(r){const c=r.cloneNode(true);c.querySelectorAll('code.an,code[data-chord]').forEach(e=>e.replaceWith('['+(e.dataset.local||e.textContent)+']'));c.querySelectorAll('br').forEach(e=>e.replaceWith('\\u0001'));t=c.textContent.replace(/\\n/g,'').replace(/\\u0001/g,'\\n').split('\\n').map(x=>x.trim()).join('\\n')}
-else{const p=[...document.querySelectorAll('pre')].sort((a,b)=>b.innerText.length-a.innerText.length)[0];t=p?p.innerText:''}
-if(!t.trim()){alert('Zaznacz tekst piosenki z akordami i kliknij jeszcze raz.');return}
-const h1=document.querySelector('h1');const ti=((h1&&(h1.querySelector('strong')||h1).innerText)||document.title).trim().replace(/\\s+/g,' ');
-const ar=(document.title.split(' - ')[1]||'').split(',')[0].trim();
-const s='{title: '+ti+'}\\n{artist: '+ar+'}\\n{source: '+location.href+'}\\n\\n'+t;
-window.open('${APP}#import='+encodeURIComponent(s))})()`;
-$('bm').href='javascript:'+encodeURIComponent(BM.replace(/\n/g,''));
-$('bm').onclick=e=>{e.preventDefault();$('libinfo').textContent='Nie klikaj tutaj: przeciągnij przycisk na pasek zakładek.'};
-function checkImport(hash=location.hash){if(!hash.startsWith('#import='))return false;
-  let src='';try{src=decodeURIComponent(hash.slice(8))}catch(e){}
-  history.replaceState(null,'',location.pathname);if(!src)return false;
-    edit(null);$('src').value=src;$('err').textContent='Sprawdź tytuł i kliknij Zapisz.';return true}
-$('exp').onclick=()=>{const data=JSON.stringify({app:'songbook',version:1,exported:new Date().toISOString(),songs:user,hist},null,1);
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  const d=new Date();a.download='spiewnik-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';a.click();
-  $('libinfo').textContent='Zapisano '+user.length+' piosenek. Wrzuć plik do Dropboxa, żeby mieć go na telefonie.'};
-$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.songs))throw 0;
-    const ids=new Set(user.map(u=>u.id));let n=0;for(const s of d.songs)if(s&&s.id&&typeof s.src==='string'){if(ids.has(s.id))user=user.filter(u=>u.id!==s.id);else n++;user.push({id:String(s.id),src:s.src})}
-    if(Array.isArray(d.hist)){const seen=new Set(hist.map(x=>x.id+x.ts));for(const x of d.hist)if(x&&!seen.has(x.id+x.ts))hist.push({id:String(x.id),ts:+x.ts});hist.sort((a,b)=>a.ts-b.ts);store.set('hist',hist)}
-    store.set('user',user);load();side();$('libinfo').textContent='Zaimportowano: '+n+' nowych, '+(d.songs.length-n)+' zaktualizowanych.'}
-  catch(err){$('libinfo').textContent='To nie jest plik biblioteki śpiewnika.'}e.target.value=''};
-
 /* ---------- wiring ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id)});
 $('q').oninput=side;
+$('gAz').onclick=()=>{prefs.group='az';store.set('prefs',prefs);side()};
+$('gAr').onclick=()=>{prefs.group='artist';store.set('prefs',prefs);side()};
 $('play').onclick=play;
 $('sl').onclick=()=>{speed=Math.max(.5,+(speed-.05).toFixed(2));song()};
 $('sf').onclick=()=>{speed=Math.min(2,+(speed+.05).toFixed(2));song()};
@@ -468,18 +417,15 @@ $('td').onclick=()=>{shift=shift<=-11?11:shift-1;song()};
 $('fu').onclick=()=>{prefs.fs=Math.min(34,prefs.fs+2);store.set('prefs',prefs);song()};
 $('fd').onclick=()=>{prefs.fs=Math.max(14,prefs.fs-2);store.set('prefs',prefs);song()};
 $('nt').onclick=()=>{prefs.pl=!prefs.pl;store.set('prefs',prefs);song()};
-$('ed').onclick=()=>edit(cur);
-$('add').onclick=()=>edit(null);
 $('menu').onclick=()=>$('side').classList.toggle('open');
-$('clr').onclick=()=>{hist=[];store.set('hist',hist);side();next()};
 let lock=null;
 $('wl').onclick=async()=>{try{if(lock){await lock.release();lock=null;$('wl').textContent='Nie wygaszaj ekranu'}else{lock=await navigator.wakeLock.request('screen');$('wl').textContent='Ekran nie zgaśnie ✓'}}catch(e){$('wl').textContent='Niedostępne tutaj'}};
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,dialog'))return;if(e.code==='Space'){e.preventDefault();play()}});
-addEventListener('hashchange',()=>{if(checkImport())return;const id=location.hash.slice(1);if(id&&id!==cur?.id)open(id)});
-const h0=location.hash,imp=h0.startsWith('#import=');load();
+addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==cur?.id)open(id)});
+const h0=location.hash;load();
 // bundled song library (library.json next to index.html); the app still works without it
 fetch('library.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.songs)){LIB=d.songs.filter(s=>s&&s.id&&typeof s.src==='string');load()}}).catch(()=>{})
-  .finally(()=>{if(imp){open('hej-sokoly');checkImport(h0)}else open(h0.slice(1)||'hej-sokoly')});
+  .finally(()=>open(h0.slice(1)||'hej-sokoly'));
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
