@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline. Bump VERSION whenever any file changes.
-const VERSION = 'spiewnik-v1';
+const VERSION = 'spiewnik-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

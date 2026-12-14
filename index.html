@@ -73,6 +73,7 @@ dialog::backdrop{background:#0009}
 textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 #menu{display:none}
+.bm{display:inline-block;padding:10px 16px;border-radius:10px;background:var(--acc);color:#1b0d03;font-weight:700;text-decoration:none;cursor:grab}
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}aside{display:none;position:static;max-height:none}aside.open{display:block}#menu{display:inline-block}.ctl{top:62px}}
 </style>
 </head>
@@ -91,10 +92,15 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
   <ul class="list rec" id="recs"></ul>
   <h2>Wszystkie piosenki</h2>
   <ul class="list" id="songs"></ul>
+  <h2>Twoja biblioteka</h2>
+  <p class="note" style="margin:0 0 8px">Przeciągnij ten przycisk na pasek zakładek. Potem na stronie z piosenką (np. wywrota, UG) kliknij zakładkę, a piosenka otworzy się tutaj gotowa do zapisu.</p>
+  <p><a id="bm" class="bm" href="#">Do śpiewnika</a></p>
+  <p class="row" style="margin-top:0"><button id="exp">Eksportuj bibliotekę</button><label class="note">Importuj plik biblioteki: <input type="file" id="imp" accept=".json"></label></p>
+  <p class="note" id="libinfo"></p>
   <h2>Historia grania</h2>
   <ul class="list" id="hist"></ul>
   <p><button id="clr">Wyczyść historię</button></p>
-  <p class="note">Piosenki w bazie to utwory z domeny publicznej (ludowe, kolędy, pieśni studenckie). Akordy pisane kursywą zostały uzupełnione automatycznie na podstawie pierwszej zwrotki.</p>
+  <p class="note">Wbudowane piosenki to utwory z domeny publicznej. Piosenki dodane przez Ciebie są zapisane tylko w tej przeglądarce i w Twoich plikach eksportu. Akordy pisane kursywą zostały uzupełnione automatycznie na podstawie pierwszej zwrotki.</p>
 </aside>
 
 <main id="main">
@@ -272,19 +278,41 @@ function showChord(c,shift,pl){if(!c.p)return c.raw;let r=nm(c.p.r+shift,pl),suf
   return r+suf+(c.p.bass!=null?'/'+nm(c.p.bass+shift,pl):'')}
 const isChordLine=l=>{const t=l.trim().split(/\s+/).filter(Boolean);return t.length>0&&t.every(x=>CHORD.test(x)||/^(\||\(?x\d\)?|-+|\(|\))$/i.test(x))&&t.some(x=>CHORD.test(x))};
 
-/* ---------- import: chords-over-lyrics -> ChordPro ---------- */
+/* ---------- import: plain text (chords over lyrics / chords right of lyrics / [Chorus] labels) -> ChordPro ---------- */
+const LABEL=/^\s*\[?\s*(chorus|refren|ref\.?|pre-?chorus|bridge|verse|zwrotka|intro|outro|solo|interlude|instrumental|coda|wstęp|przejście)\b[^\]\n]*\]?\s*:?\s*$/i;
+const CHORUS=/^(chorus|refren|ref\.?)$/i;
+const chordTok=x=>CHORD.test(x)||/^(\||\(?x\d\)?|-+|\(|\)|%)$/i.test(x);
 function toChordPro(txt){
-  if(/\[[A-Ha-h][^\]]{0,8}\]/.test(txt))return txt;
-  const L=txt.replace(/\r/g,'').split('\n'),out=[];
+  txt=txt.replace(/\r/g,'').replace(/\[\/?(ch|tab)\]/g,'');
+  // already ChordPro if it contains inline [chord] tokens
+  if(/\[([^\]\s]{1,12})\]/g.test(txt)&&[...txt.matchAll(/\[([^\]\s]{1,12})\]/g)].some(m=>CHORD.test(m[1])))return txt;
+  const L=txt.split('\n'),out=[];let inChorus=false;
+  const endChorus=()=>{if(inChorus){out.push('{eoc}');inChorus=false}};
   for(let i=0;i<L.length;i++){const l=L[i];
+    const lab=LABEL.exec(l);
+    if(lab){endChorus();
+      const nextText=L.slice(i+1).find(x=>x.trim()!=='');
+      const hasBody=L[i+1]!=null&&L[i+1].trim()!==''&&nextText&&!LABEL.test(nextText);
+      if(CHORUS.test(lab[1])){if(hasBody){out.push('{soc}');inChorus=true}else out.push('{chorus}')}
+      else{out.push('');if(!/^(verse|zwrotka)$/i.test(lab[1]))out.push('{c: '+l.trim().replace(/^\[|\]$|:$/g,'')+'}')}
+      continue}
+    if(!l.trim()){endChorus();out.push('');continue}
     if(isChordLine(l)){const nx=L[i+1];
-      if(nx!=null&&nx.trim()&&!isChordLine(nx)){out.push(merge(l,nx));i++}
+      if(nx!=null&&nx.trim()&&!isChordLine(nx)&&!LABEL.test(nx)){out.push(merge(l,nx));i++}
       else out.push(l.trim().split(/\s+/).map(c=>'['+c+']').join(' '));
-    }else out.push(l)}
+      continue}
+    const right=/^(.*?\S)(?:\s{2,}|\t+)(\S.*)$/.exec(l);
+    if(right&&right[2].trim().split(/\s+/).every(chordTok)&&right[2].trim().split(/\s+/).some(x=>CHORD.test(x))){out.push(spread(right[1],right[2].trim().split(/\s+/).filter(x=>CHORD.test(x))));continue}
+    out.push(l)}
+  endChorus();
   return out.join('\n');
   function merge(cl,tx){const pos=[];cl.replace(/\S+/g,(m,o)=>{pos.push([o,m])});
     let s=tx.padEnd(Math.max(tx.length,(pos.at(-1)||[0])[0]+1));for(let k=pos.length-1;k>=0;k--){const[o,c]=pos[k];s=s.slice(0,o)+'['+c+']'+s.slice(o)}
     return s.replace(/\s+$/,'')}
+  // chords written to the right of the line (common in Polish songbooks): spread them over the words
+  function spread(tx,cs){const st=[0];tx.replace(/\s\S/g,(m,o)=>{st.push(o+1)});
+    const at=cs.map((c,j)=>[st[Math.min(st.length-1,Math.round(j*st.length/cs.length))],c]);
+    let s=tx;for(let k=at.length-1;k>=0;k--){const[o,c]=at[k];s=s.slice(0,o)+'['+c+']'+s.slice(o)}return s}
 }
 
 /* ---------- ChordPro parser ---------- */
@@ -429,6 +457,35 @@ $('del').onclick=()=>{if(!editing)return;user=user.filter(u=>u.id!==editing.id);
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;let t=await f.text();
   if(!/\{title/i.test(t))t='{title: '+f.name.replace(/\.[^.]+$/,'')+'}\n'+t;$('src').value=t};
 
+
+/* ---------- personal import: bookmarklet + library export/import ---------- */
+const APP=location.origin+location.pathname;
+const BM=`(()=>{const S=String(getSelection()).trim();let t='';const r=document.querySelector('.interpretation-content');
+if(S.length>30)t=S;else if(r){const c=r.cloneNode(true);c.querySelectorAll('code.an,code[data-chord]').forEach(e=>e.replaceWith('['+(e.dataset.local||e.textContent)+']'));c.querySelectorAll('br').forEach(e=>e.replaceWith('\\u0001'));t=c.textContent.replace(/\\n/g,'').replace(/\\u0001/g,'\\n').split('\\n').map(x=>x.trim()).join('\\n')}
+else{const p=[...document.querySelectorAll('pre')].sort((a,b)=>b.innerText.length-a.innerText.length)[0];t=p?p.innerText:''}
+if(!t.trim()){alert('Zaznacz tekst piosenki z akordami i kliknij jeszcze raz.');return}
+const h1=document.querySelector('h1');const ti=((h1&&(h1.querySelector('strong')||h1).innerText)||document.title).trim().replace(/\\s+/g,' ');
+const ar=(document.title.split(' - ')[1]||'').split(',')[0].trim();
+const s='{title: '+ti+'}\\n{artist: '+ar+'}\\n{source: '+location.href+'}\\n\\n'+t;
+window.open('${APP}#import='+encodeURIComponent(s))})()`;
+$('bm').href='javascript:'+encodeURIComponent(BM.replace(/\n/g,''));
+$('bm').onclick=e=>{e.preventDefault();$('libinfo').textContent='Nie klikaj tutaj: przeciągnij przycisk na pasek zakładek.'};
+function checkImport(hash=location.hash){if(!hash.startsWith('#import='))return false;
+  let src='';try{src=decodeURIComponent(hash.slice(8))}catch(e){}
+  history.replaceState(null,'',location.pathname);if(!src)return false;
+  if(!/\{duration/i.test(src))src=src.replace(/(\{source:[^}]*\}\n)/,'$1{duration: 4:00}\n');
+  edit(null);$('src').value=src;$('err').textContent='Sprawdź tytuł i ustaw {duration:} na długość oryginału, potem Zapisz.';return true}
+$('exp').onclick=()=>{const data=JSON.stringify({app:'songbook',version:1,exported:new Date().toISOString(),songs:user,hist},null,1);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  const d=new Date();a.download='spiewnik-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';a.click();
+  $('libinfo').textContent='Zapisano '+user.length+' piosenek. Wrzuć plik do Dropboxa, żeby mieć go na telefonie.'};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.songs))throw 0;
+    const ids=new Set(user.map(u=>u.id));let n=0;for(const s of d.songs)if(s&&s.id&&typeof s.src==='string'){if(ids.has(s.id))user=user.filter(u=>u.id!==s.id);else n++;user.push({id:String(s.id),src:s.src})}
+    if(Array.isArray(d.hist)){const seen=new Set(hist.map(x=>x.id+x.ts));for(const x of d.hist)if(x&&!seen.has(x.id+x.ts))hist.push({id:String(x.id),ts:+x.ts});hist.sort((a,b)=>a.ts-b.ts);store.set('hist',hist)}
+    store.set('user',user);load();side();$('libinfo').textContent='Zaimportowano: '+n+' nowych, '+(d.songs.length-n)+' zaktualizowanych.'}
+  catch(err){$('libinfo').textContent='To nie jest plik biblioteki śpiewnika.'}e.target.value=''};
+
 /* ---------- wiring ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id)});
 $('q').oninput=side;
@@ -447,8 +504,8 @@ $('clr').onclick=()=>{hist=[];store.set('hist',hist);side();next()};
 let lock=null;
 $('wl').onclick=async()=>{try{if(lock){await lock.release();lock=null;$('wl').textContent='Nie wygaszaj ekranu'}else{lock=await navigator.wakeLock.request('screen');$('wl').textContent='Ekran nie zgaśnie ✓'}}catch(e){$('wl').textContent='Niedostępne tutaj'}};
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,dialog'))return;if(e.code==='Space'){e.preventDefault();play()}});
-addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==cur?.id)open(id)});
-load();open(location.hash.slice(1)||'hej-sokoly');
+addEventListener('hashchange',()=>{if(checkImport())return;const id=location.hash.slice(1);if(id&&id!==cur?.id)open(id)});
+const h0=location.hash,imp=h0.startsWith('#import=');load();open(imp?'hej-sokoly':h0.slice(1)||'hej-sokoly');if(imp)checkImport(h0);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
