@@ -1,9 +1,10 @@
 // Service worker: makes the app work offline. Bump VERSION whenever any file changes.
-const VERSION = 'spiewnik-v2';
+const VERSION = 'spiewnik-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const OPTIONAL = ['./library.json']; // may be missing
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).then(() => Promise.all(OPTIONAL.map(u => c.add(u).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

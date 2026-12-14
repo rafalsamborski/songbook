@@ -376,7 +376,8 @@ let hist=store.get('hist',[]);
 let prefs=store.get('prefs',{fs:19,pl:false});
 let per=store.get('per',{});
 let songs=[],cur=null,shift=0,capo=0,speed=1;
-function load(){songs=[...BUILTIN.map(s=>({...s,own:false})),...user.map(s=>({...s,own:true}))].map(s=>{const p=parse(s.src);return {...s,...p,plain:p.secs.map(x=>x.lines?x.lines.map(l=>l.map(g=>g.t).join('')).join(' '):'').join(' ').toLowerCase()}})}
+let LIB=[];
+function load(){const mine=new Set(user.map(u=>u.id));songs=[...BUILTIN.map(s=>({...s,own:false})),...LIB.filter(s=>!mine.has(s.id)).map(s=>({...s,own:false})),...user.map(s=>({...s,own:true}))].map(s=>{const p=parse(s.src);return {...s,...p,plain:p.secs.map(x=>x.lines?x.lines.map(l=>l.map(g=>g.t).join('')).join(' '):'').join(' ').toLowerCase()}})}
 
 /* ---------- recommendations ---------- */
 function recommend(n=3){
@@ -505,7 +506,10 @@ let lock=null;
 $('wl').onclick=async()=>{try{if(lock){await lock.release();lock=null;$('wl').textContent='Nie wygaszaj ekranu'}else{lock=await navigator.wakeLock.request('screen');$('wl').textContent='Ekran nie zgaśnie ✓'}}catch(e){$('wl').textContent='Niedostępne tutaj'}};
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,dialog'))return;if(e.code==='Space'){e.preventDefault();play()}});
 addEventListener('hashchange',()=>{if(checkImport())return;const id=location.hash.slice(1);if(id&&id!==cur?.id)open(id)});
-const h0=location.hash,imp=h0.startsWith('#import=');load();open(imp?'hej-sokoly':h0.slice(1)||'hej-sokoly');if(imp)checkImport(h0);
+const h0=location.hash,imp=h0.startsWith('#import=');load();
+// bundled song library (library.json next to index.html); the app still works without it
+fetch('library.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.songs)){LIB=d.songs.filter(s=>s&&s.id&&typeof s.src==='string');load()}}).catch(()=>{})
+  .finally(()=>{if(imp){open('hej-sokoly');checkImport(h0)}else open(h0.slice(1)||'hej-sokoly')});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
