@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline. Bump VERSION whenever any file changes.
-const VERSION = 'spiewnik-v4';
+const VERSION = 'spiewnik-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const OPTIONAL = ['./library.json']; // may be missing
 

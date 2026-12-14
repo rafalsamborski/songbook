@@ -107,14 +107,14 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
   <div class="title"><h1 id="t"></h1><p id="meta"></p></div>
   <div class="ctl" id="ctl">
     <button id="play" class="pri">▶ Graj</button>
-    <span class="beat" aria-hidden="true"></span>
+    
     <div class="grp" title="Tempo przewijania"><button id="sl" aria-label="Wolniej">−</button><span>tempo<br><b id="spd">100%</b></span><button id="sf" aria-label="Szybciej">+</button></div>
     <div class="grp" title="Transpozycja"><button id="td" aria-label="Transponuj w dół">♭</button><span>ton.<br><b id="tr">0</b></span><button id="tu" aria-label="Transponuj w górę">♯</button></div>
     <div class="grp"><button id="fd" aria-label="Mniejsza czcionka">A−</button><button id="fu" aria-label="Większa czcionka">A+</button></div>
     <button id="nt" title="Notacja akordów">H / B</button>
     <button id="wl">Nie wygaszaj ekranu</button>
     <button id="ed">Edytuj</button>
-    <span class="note" id="clock"></span>
+    
     <div class="prog"><i id="pb"></i></div>
   </div>
   <div class="song" id="song"></div>
@@ -125,7 +125,7 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
 <dialog id="dlg">
   <form id="frm" method="dialog">
     <h2 style="margin:0 0 6px;font:800 26px Archivo,sans-serif" id="dlgT">Dodaj piosenkę</h2>
-    <p class="note" style="margin:0 0 10px">Wklej ChordPro (<code>[Am]tekst</code>, <code>{soc}</code>…<code>{eoc}</code>) albo zwykły zapis z akordami nad tekstem. Pierwsze linie <code>{title:}</code>, <code>{artist:}</code>, <code>{duration: 3:20}</code>, <code>{tempo: 100}</code>, <code>{tags: ognisko}</code> są opcjonalne. Akordy wystarczy podać przy pierwszej zwrotce i pierwszym refrenie, a <code>{chorus}</code> powtarza refren.</p>
+    <p class="note" style="margin:0 0 10px">Wklej ChordPro (<code>[Am]tekst</code>, <code>{soc}</code>…<code>{eoc}</code>) albo zwykły zapis z akordami nad tekstem. Linie <code>{title:}</code> i <code>{artist:}</code> są opcjonalne. Akordy wystarczy podać przy pierwszej zwrotce i pierwszym refrenie, a <code>{chorus}</code> powtarza refren.</p>
     <textarea id="src" spellcheck="false"></textarea>
     <div class="row">
       <label class="note">Albo wczytaj plik .txt / .cho / .pro: <input type="file" id="file" accept=".txt,.cho,.pro,.chopro,.crd"></label>
@@ -144,8 +144,6 @@ textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace
 const BUILTIN=[
 {id:'hej-sokoly',src:`{title: Hej, sokoły}
 {artist: pieśń ludowa, XIX w.}
-{tempo: 104}
-{duration: 3:20}
 {tags: ludowa, ognisko, biesiadna}
 {sov}
 [Am]Hej, tam gdzieś z nad czarnej [E]wody
@@ -182,8 +180,6 @@ Już jej więcej nie zobaczę.
 {chorus}`},
 {id:'bog-sie-rodzi',src:`{title: Bóg się rodzi}
 {artist: kolęda, sł. Franciszek Karpiński}
-{tempo: 84}
-{duration: 3:30}
 {tags: kolęda, zimowa, uroczysta}
 
 [C]Bóg się rodzi, [G]moc tru[C]chleje,
@@ -214,8 +210,6 @@ A Słowo Ciałem się stało
 I mieszkało między nami.`},
 {id:'wsrod-nocnej-ciszy',src:`{title: Wśród nocnej ciszy}
 {artist: kolęda, XIX w.}
-{tempo: 76}
-{duration: 2:50}
 {tags: kolęda, zimowa, spokojna}
 
 [G]Wśród nocnej [D]ciszy [G]głos się roz[D]chodzi:
@@ -295,7 +289,7 @@ function toChordPro(txt){
 /* ---------- ChordPro parser ---------- */
 function parse(src){
   src=toChordPro(src);
-  const meta={title:'Bez tytułu',artist:'',tempo:0,duration:180,tags:[]};
+  const meta={title:'Bez tytułu',artist:'',tempo:0,duration:0,tags:[]};
   const plB=/\[H/.test(src)||/(^|\s)H(\s|$)/m.test(src);
   const secs=[];let cur=null,mode=null,lastChorus=null;
   const open=t=>{cur={type:t,lines:[]};secs.push(cur)};
@@ -322,6 +316,8 @@ function parse(src){
   close();
   const s=secs.filter(x=>x.type==='cmt'||x.lines.length);
   autofill(s);
+  // no length given: estimate ~4 s per sung line so auto-scroll pace fits the song
+  if(!meta.duration)meta.duration=Math.max(60,4*s.reduce((n,x)=>n+(x.lines?x.lines.length:0),0));
   for(const x of s)if(x.lines)for(const ln of x.lines)for(const g of ln)if(g.c)g.c.p=parseChord(g.c.raw,plB);
   return {meta,secs:s};
   function segs(t){const out=[];let re=/\[([^\]]*)\]/g,last=0,m,ch=null;
@@ -396,9 +392,9 @@ function next(){
 let playTimer=null;
 function open(id){
   const s=songs.find(x=>x.id===id)||songs[0];if(!s)return;
-  stop();$('clock').textContent='';$('pb').style.width='0';cur=s;const p=per[s.id]||{};shift=p.shift||0;speed=p.speed||1;
+  stop();$('pb').style.width='0';cur=s;const p=per[s.id]||{};shift=p.shift||0;speed=p.speed||1;
   $('t').textContent=s.meta.title;
-  const d=s.meta.duration;$('meta').textContent=[s.meta.artist,s.meta.tempo?s.meta.tempo+' BPM':'',Math.floor(d/60)+':'+String(d%60).padStart(2,'0'),s.meta.tags.join(', ')].filter(Boolean).join(' · ');
+  $('meta').textContent=s.meta.artist;
   document.documentElement.style.setProperty('--b',(s.meta.tempo?60/s.meta.tempo:.6)+'s');
   $('ed').hidden=!s.own;song();next();side();window.scrollTo(0,0);$('side').classList.remove('open');
   if(location.hash!=='#'+s.id)history.replaceState(null,'','#'+s.id);
@@ -415,8 +411,6 @@ function tick(t){
   if(pos<a)pos=Math.min(a,pos+v*8*dt*60);else pos+=v*speed*dt;
   window.scrollTo(0,pos);lastSet=scrollY;
   const f=Math.min(1,Math.max(0,(scrollY-a)/(b-a)));$('pb').style.width=f*100+'%';
-  const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
-  $('clock').textContent=fmt(f*cur.meta.duration)+' / '+fmt(cur.meta.duration);
   if(pos>=b){stop();mark(cur.id);return}
   raf=requestAnimationFrame(tick)}
 function play(){if(raf)return stop();pos=scrollY;lastSet=scrollY;t0=0;raf=requestAnimationFrame(tick);$('play').textContent='❚❚ Pauza';$('ctl').classList.add('playing')}
@@ -424,7 +418,7 @@ function stop(){cancelAnimationFrame(raf);raf=0;$('play').textContent='▶ Graj'
 
 /* ---------- editor ---------- */
 let editing=null;
-function edit(s){editing=s;$('dlgT').textContent=s?'Edytuj piosenkę':'Dodaj piosenkę';$('src').value=s?s.src:'{title: }\n{artist: }\n{duration: 3:00}\n{tempo: 100}\n{tags: ognisko}\n\n';$('del').hidden=!s;$('err').textContent='';$('dlg').showModal();$('src').focus()}
+function edit(s){editing=s;$('dlgT').textContent=s?'Edytuj piosenkę':'Dodaj piosenkę';$('src').value=s?s.src:'{title: }\n{artist: }\n\n';$('del').hidden=!s;$('err').textContent='';$('dlg').showModal();$('src').focus()}
 $('frm').addEventListener('submit',e=>{
   if(e.submitter?.value!=='save')return;
   const src=$('src').value;const p=parse(src);
@@ -451,8 +445,7 @@ $('bm').onclick=e=>{e.preventDefault();$('libinfo').textContent='Nie klikaj tuta
 function checkImport(hash=location.hash){if(!hash.startsWith('#import='))return false;
   let src='';try{src=decodeURIComponent(hash.slice(8))}catch(e){}
   history.replaceState(null,'',location.pathname);if(!src)return false;
-  if(!/\{duration/i.test(src))src=src.replace(/(\{source:[^}]*\}\n)/,'$1{duration: 4:00}\n');
-  edit(null);$('src').value=src;$('err').textContent='Sprawdź tytuł i ustaw {duration:} na długość oryginału, potem Zapisz.';return true}
+    edit(null);$('src').value=src;$('err').textContent='Sprawdź tytuł i kliknij Zapisz.';return true}
 $('exp').onclick=()=>{const data=JSON.stringify({app:'songbook',version:1,exported:new Date().toISOString(),songs:user,hist},null,1);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   const d=new Date();a.download='spiewnik-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';a.click();
