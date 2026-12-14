@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#22150f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Śpiewnik</title>
+<meta name="claude:search" content="Śpiewnik do grania z gitarą: tekst piosenki z akordami nad każdą zwrotką i refrenem, transpozycja w górę i w dół i automatyczne przewijanie w tempie utworu. Proponuje kolejne piosenki na podstawie historii grania i pozwala dodać własne piosenki w formacie ChordPro lub akordy nad tekstem. Ciemny, ogniskowy wygląd, bez reklam.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15110e);--ink:light-dark(#1b1410,#f3e9dc);--mute:light-dark(#6b5d52,#a8998a);
+--line:light-dark(#eadfd4,#2d241d);--panel:light-dark(#faf5ef,#1d1712);
+--ch:light-dark(#c2410c,#ff8a3d);--auto:light-dark(#b45309,#e9a35a);--acc:#ff7a1a;--band:#22150f;--bandink:#f7ead9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:0 14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1b0d03;font-weight:700}
+header{padding-top:env(safe-area-inset-top);background:var(--band);color:var(--bandink);position:sticky;top:0;z-index:5}
+.bar{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.logo{font:800 24px/1 Archivo,sans-serif;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo svg{width:26px;height:26px}
+header button{background:#33231a;border-color:#4a3427;color:var(--bandink)}
+header button.pri{background:var(--acc);color:#1b0d03}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px}
+aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;padding:16px 0}
+aside h2{font:600 15px Archivo,sans-serif;color:var(--mute);margin:18px 0 6px}
+#q{width:100%;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.list{list-style:none;margin:0;padding:0}
+.list button{width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 10px;display:block;min-height:44px}
+.list button:hover,.list button[aria-current=true]{background:var(--panel)}
+.list small{display:block;color:var(--mute);font-size:13px}
+.rec button{border-left:3px solid var(--acc);border-radius:0 8px 8px 0}
+main{padding:20px 0 60vh}
+.title h1{font:800 clamp(32px,5vw,48px)/1.05 Archivo,sans-serif;margin:0}
+.title p{margin:6px 0 0;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 8px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;position:sticky;top:64px;z-index:3}
+.grp{display:flex;align-items:center;gap:4px}
+.grp span{min-width:3.6em;text-align:center;font-size:14px;color:var(--mute)}
+.grp b{color:var(--ink)}
+#play{min-width:120px}
+.beat{width:12px;height:12px;border-radius:50%;background:var(--acc);opacity:.25}
+.playing .beat{animation:pulse var(--b,0.6s) infinite}
+@keyframes pulse{0%{opacity:1;transform:scale(1.2)}60%{opacity:.25;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.playing .beat{animation:none;opacity:1}}
+.prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden;flex-basis:100%}
+.prog i{display:block;height:100%;background:var(--acc);width:0}
+.song{font-size:var(--fs,19px)}
+.sec{margin:22px 0;padding-left:14px;border-left:3px solid transparent}
+.sec.chorus{border-left-color:var(--acc)}
+.lab{font-size:13px;color:var(--mute);margin-bottom:2px}
+.ln{display:flex;flex-wrap:wrap;align-items:flex-end;margin:0 0 .25em}
+.sg{display:inline-flex;flex-direction:column;white-space:pre}
+.sg .c{color:var(--ch);font-weight:700;font-size:.9em;line-height:1.2;min-height:1.2em;padding-right:.45em}
+.auto .c{color:var(--auto);font-style:italic}
+.cmt{color:var(--mute);font-style:italic}
+.next{margin-top:40px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.next h3{margin:0 0 8px;font:600 18px Archivo,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:13px;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);width:min(760px,94vw);padding:20px}
+dialog::backdrop{background:#0009}
+textarea{width:100%;min-height:320px;font:15px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#menu{display:none}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}aside{display:none;position:static;max-height:none}aside.open{display:block}#menu{display:inline-block}.ctl{top:62px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c2 6 8 8 8 15a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 5 3 5-1-5 0-9 1-12z" fill="#ff7a1a"/><path d="M16 15c1 3 4 4 4 7a4 4 0 0 1-8 0c0-2 2-4 4-7z" fill="#ffd27a"/><path d="M5 29l22-4M27 29L5 25" stroke="#8a5a3c" stroke-width="2.5" stroke-linecap="round"/></svg>Śpiewnik</div>
+  <button id="menu" aria-controls="side">Piosenki</button>
+  <button id="add" class="pri">Dodaj piosenkę</button>
+</div></header>
+
+<div class="wrap">
+<aside id="side">
+  <label for="q" class="note">Szukaj po tytule, wykonawcy lub słowach</label>
+  <input id="q" type="search" placeholder="np. sokoły">
+  <h2>Proponowane teraz</h2>
+  <ul class="list rec" id="recs"></ul>
+  <h2>Wszystkie piosenki</h2>
+  <ul class="list" id="songs"></ul>
+  <h2>Historia grania</h2>
+  <ul class="list" id="hist"></ul>
+  <p><button id="clr">Wyczyść historię</button></p>
+  <p class="note">Piosenki w bazie to utwory z domeny publicznej (ludowe, kolędy, pieśni studenckie). Akordy pisane kursywą zostały uzupełnione automatycznie na podstawie pierwszej zwrotki.</p>
+</aside>
+
+<main id="main">
+  <div class="title"><h1 id="t"></h1><p id="meta"></p></div>
+  <div class="ctl" id="ctl">
+    <button id="play" class="pri">▶ Graj</button>
+    <span class="beat" aria-hidden="true"></span>
+    <div class="grp" title="Tempo przewijania"><button id="sl" aria-label="Wolniej">−</button><span>tempo<br><b id="spd">100%</b></span><button id="sf" aria-label="Szybciej">+</button></div>
+    <div class="grp" title="Transpozycja"><button id="td" aria-label="Transponuj w dół">♭</button><span>ton.<br><b id="tr">0</b></span><button id="tu" aria-label="Transponuj w górę">♯</button></div>
+    <div class="grp"><button id="fd" aria-label="Mniejsza czcionka">A−</button><button id="fu" aria-label="Większa czcionka">A+</button></div>
+    <button id="nt" title="Notacja akordów">H / B</button>
+    <button id="wl">Nie wygaszaj ekranu</button>
+    <button id="ed">Edytuj</button>
+    <span class="note" id="clock"></span>
+    <div class="prog"><i id="pb"></i></div>
+  </div>
+  <div class="song" id="song"></div>
+  <div class="next" id="next"></div>
+</main>
+</div>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <h2 style="margin:0 0 6px;font:800 26px Archivo,sans-serif" id="dlgT">Dodaj piosenkę</h2>
+    <p class="note" style="margin:0 0 10px">Wklej ChordPro (<code>[Am]tekst</code>, <code>{soc}</code>…<code>{eoc}</code>) albo zwykły zapis z akordami nad tekstem. Pierwsze linie <code>{title:}</code>, <code>{artist:}</code>, <code>{duration: 3:20}</code>, <code>{tempo: 100}</code>, <code>{tags: ognisko}</code> są opcjonalne. Akordy wystarczy podać przy pierwszej zwrotce i pierwszym refrenie, a <code>{chorus}</code> powtarza refren.</p>
+    <textarea id="src" spellcheck="false"></textarea>
+    <div class="row">
+      <label class="note">Albo wczytaj plik .txt / .cho / .pro: <input type="file" id="file" accept=".txt,.cho,.pro,.chopro,.crd"></label>
+    </div>
+    <div class="row">
+      <button class="pri" id="save" value="save">Zapisz</button>
+      <button value="cancel" formnovalidate>Anuluj</button>
+      <button type="button" id="del" style="margin-left:auto">Usuń piosenkę</button>
+    </div>
+    <p class="note" id="err"></p>
+  </form>
+</dialog>
+
+<script>
+{
+const BUILTIN=[
+{id:'hej-sokoly',src:`{title: Hej, sokoły}
+{artist: pieśń ludowa, XIX w.}
+{tempo: 104}
+{duration: 3:20}
+{tags: ludowa, ognisko, biesiadna}
+{sov}
+[Am]Hej, tam gdzieś z nad czarnej [E]wody
+[E]Siada na koń kozak [Am]młody.
+[Am]Czule żegna się z dzie[G]wczyną,
+[C]Jeszcze czulej [E]z Ukrai[Am]ną.
+{eov}
+{soc}
+Hej, [C]hej, hej, so[G]koły,
+Omi[G]jajcie góry, lasy, [C]doły.
+Dzwoń, [Am]dzwoń, dzwoń, dzwo[E]neczku,
+Mój ste[E]powy skowro[Am]neczku.
+{eoc}
+
+Wiele dziewcząt jest na świecie,
+Lecz najwięcej w Ukrainie.
+Tam me serce pozostało
+Przy kochanej mej dziewczynie.
+
+{chorus}
+
+Ona biedna tam została,
+Przepióreczka moja mała,
+A ja tutaj w obcej stronie
+Dniem i nocą tęsknię do niej.
+
+{chorus}
+
+Żal, żal za dziewczyną,
+Za zieloną Ukrainą,
+Żal, żal, serce płacze,
+Już jej więcej nie zobaczę.
+
+{chorus}`},
+{id:'gaudeamus',src:`{title: Gaudeamus igitur}
+{artist: pieśń studencka, XVIII w.}
+{tempo: 92}
+{duration: 2:40}
+{tags: studencka, biesiadna, ognisko}
+
+[D]Gaudeamus [A]igitur,
+[D]iuvenes dum [A]sumus;
+[D]Post iu[A]cundam iuven[D]tutem,
+[G]post mo[D]lestam [A]senec[D]tutem
+[G]nos ha[D]be[A]bit [D]humus.
+
+Ubi sunt qui ante nos
+in mundo fuere?
+Vadite ad superos,
+transite ad inferos,
+ubi iam fuere.
+
+Vita nostra brevis est,
+brevi finietur;
+Venit mors velociter,
+rapit nos atrociter,
+nemini parcetur.`},
+{id:'bog-sie-rodzi',src:`{title: Bóg się rodzi}
+{artist: kolęda, sł. Franciszek Karpiński}
+{tempo: 84}
+{duration: 3:30}
+{tags: kolęda, zimowa, uroczysta}
+
+[C]Bóg się rodzi, [G]moc tru[C]chleje,
+[C]Pan nie[F]biosów [G]obna[C]żony;
+[C]Ogień krzepnie, [G]blask cie[C]mnieje,
+[C]Ma gra[F]nice [G]Nieskoń[C]czony.
+[F]Wzgardzony, okryty [C]chwałą,
+[G]Śmiertelny Król nad [C]wiekami!
+[F]A Słowo Ciałem się [C]stało
+[G]I mieszkało między [C]nami.
+
+Cóż masz, niebo, nad ziemiany?
+Bóg porzucił szczęście swoje,
+Wszedł między lud ukochany,
+Dzieląc z nim trudy i znoje.
+Niemało cierpiał, niemało,
+Żeśmy byli winni sami,
+A Słowo Ciałem się stało
+I mieszkało między nami.
+
+Podnieś rękę, Boże Dziecię,
+Błogosław ojczyznę miłą,
+W dobrych radach, w dobrym bycie
+Wspieraj jej siłę swą siłą.
+Dom nasz i majętność całą
+I wszystkie wioski z miastami!
+A Słowo Ciałem się stało
+I mieszkało między nami.`},
+{id:'wsrod-nocnej-ciszy',src:`{title: Wśród nocnej ciszy}
+{artist: kolęda, XIX w.}
+{tempo: 76}
+{duration: 2:50}
+{tags: kolęda, zimowa, spokojna}
+
+[G]Wśród nocnej [D]ciszy [G]głos się roz[D]chodzi:
+[G]Wstańcie, pa[C]sterze, [G]Bóg się [D]wam [G]rodzi!
+[G]Czym prędzej się [D]wybierajcie,
+[G]Do Betlejem [D]pospieszajcie
+[G]Przywi[D]tać [G]Pana.
+
+Poszli, znaleźli Dzieciątko w żłobie
+Z wszystkimi znaki danymi sobie.
+Jako Bogu cześć Mu dali,
+A witając zawołali
+Z wielkiej radości:
+
+Ach, witaj, Zbawco, z dawna żądany,
+Wiele tysięcy lat wyglądany!
+Na Ciebie króle, prorocy
+Czekali, a Tyś tej nocy
+Nam się objawił.`}
+];
+
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('spw.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spw.'+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- chords ---------- */
+const NAMES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const ROOT={C:0,D:2,E:4,F:5,G:7,A:9,B:11,H:11};
+const CHORD=/^([A-Ha-h])(#|b)?((?:maj|min|m|dim|aug|sus|add|M)?\d*(?:(?:sus|add|maj)\d+)?[+°]?)(?:\/([A-Ha-h])(#|b)?)?$/;
+function parseChord(s,plB){const m=CHORD.exec(s);if(!m)return null;
+  const n=(l,a)=>{let v=l.toUpperCase()==='B'?(plB?10:11):ROOT[l.toUpperCase()];if(a==='#')v++;if(a==='b')v--;return (v+12)%12};
+  let suf=m[3]||'';if(m[1]===m[1].toLowerCase()&&!/^m(?!aj)/.test(suf))suf='m'+suf;
+  return {r:n(m[1],m[2]),suf,bass:m[4]?n(m[4],m[5]):null}}
+function nm(v,pl){let s=NAMES[(v%12+12)%12];if(pl){if(s==='B')s='H';else if(s==='Bb')s='B'}return s}
+function showChord(c,shift,pl){if(!c.p)return c.raw;let r=nm(c.p.r+shift,pl),suf=c.p.suf;
+  if(pl&&/^m(?!aj)/.test(suf)){r=r.toLowerCase();suf=suf.slice(1)}
+  return r+suf+(c.p.bass!=null?'/'+nm(c.p.bass+shift,pl):'')}
+const isChordLine=l=>{const t=l.trim().split(/\s+/).filter(Boolean);return t.length>0&&t.every(x=>CHORD.test(x)||/^(\||\(?x\d\)?|-+|\(|\))$/i.test(x))&&t.some(x=>CHORD.test(x))};
+
+/* ---------- import: chords-over-lyrics -> ChordPro ---------- */
+function toChordPro(txt){
+  if(/\[[A-Ha-h][^\]]{0,8}\]/.test(txt))return txt;
+  const L=txt.replace(/\r/g,'').split('\n'),out=[];
+  for(let i=0;i<L.length;i++){const l=L[i];
+    if(isChordLine(l)){const nx=L[i+1];
+      if(nx!=null&&nx.trim()&&!isChordLine(nx)){out.push(merge(l,nx));i++}
+      else out.push(l.trim().split(/\s+/).map(c=>'['+c+']').join(' '));
+    }else out.push(l)}
+  return out.join('\n');
+  function merge(cl,tx){const pos=[];cl.replace(/\S+/g,(m,o)=>{pos.push([o,m])});
+    let s=tx.padEnd(Math.max(tx.length,(pos.at(-1)||[0])[0]+1));for(let k=pos.length-1;k>=0;k--){const[o,c]=pos[k];s=s.slice(0,o)+'['+c+']'+s.slice(o)}
+    return s.replace(/\s+$/,'')}
+}
+
+/* ---------- ChordPro parser ---------- */
+function parse(src){
+  src=toChordPro(src);
+  const meta={title:'Bez tytułu',artist:'',tempo:0,duration:180,tags:[]};
+  const plB=/\[H/.test(src)||/(^|\s)H(\s|$)/m.test(src);
+  const secs=[];let cur=null,mode=null,lastChorus=null;
+  const open=t=>{cur={type:t,lines:[]};secs.push(cur)};
+  const close=()=>{if(cur&&cur.type==='chorus'&&cur.lines.length)lastChorus=cur;cur=null};
+  for(const raw of src.replace(/\r/g,'').split('\n')){
+    const l=raw.trimEnd(),d=/^\{\s*([\w_]+)\s*(?::\s*(.*?))?\s*\}$/.exec(l.trim());
+    if(d){const k=d[1].toLowerCase(),v=d[2]||'';
+      if(k==='title'||k==='t')meta.title=v;else if(k==='artist'||k==='subtitle'||k==='st')meta.artist=v;
+      else if(k==='tempo')meta.tempo=+v||0;
+      else if(k==='duration'){const p=v.split(':').map(Number);meta.duration=p.length>1?p[0]*60+p[1]:+v||180}
+      else if(k==='tags')meta.tags=v.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+      else if(k==='soc'||k==='start_of_chorus'){close();mode='chorus';open('chorus')}
+      else if(k==='sov'||k==='start_of_verse'){close();mode='verse';open('verse')}
+      else if(k==='eoc'||k==='end_of_chorus'||k==='eov'||k==='end_of_verse'){close();mode=null}
+      else if(k==='chorus'){close();if(lastChorus)secs.push({type:'chorus',lines:lastChorus.lines,rep:true})}
+      else if(k==='c'||k==='comment'||k==='ci'){close();secs.push({type:'cmt',text:v})}
+      continue}
+    if(/^\s*(ref(ren)?\.?|chorus)\s*:?\s*$/i.test(l)){close();if(lastChorus)secs.push({type:'chorus',lines:lastChorus.lines,rep:true});continue}
+    if(!l.trim()){if(!mode)close();continue}
+    let txt=l,type=null;const lab=/^\s*(ref(ren)?\.?|chorus)\s*:\s*/i.exec(l);
+    if(lab&&!mode){close();open('chorus');txt=l.slice(lab[0].length)}
+    if(!cur)open('verse');
+    cur.lines.push(segs(txt))}
+  close();
+  const s=secs.filter(x=>x.type==='cmt'||x.lines.length);
+  autofill(s);
+  for(const x of s)if(x.lines)for(const ln of x.lines)for(const g of ln)if(g.c)g.c.p=parseChord(g.c.raw,plB);
+  return {meta,secs:s};
+  function segs(t){const out=[];let re=/\[([^\]]*)\]/g,last=0,m,ch=null;
+    while(m=re.exec(t)){if(m.index>last||ch)out.push({c:ch,t:t.slice(last,m.index)});ch={raw:m[1]};last=re.lastIndex}
+    out.push({c:ch,t:t.slice(last)});return out.filter((g,i)=>g.c||g.t||i===0)}
+}
+/* copy chord pattern from first chorded section of the same type to sections without chords */
+function autofill(secs){
+  const tpl={};
+  for(const s of secs){if(s.type==='cmt')continue;
+    const has=s.lines.some(l=>l.some(g=>g.c));
+    if(has){tpl[s.type]??=s;continue}
+    const T=tpl[s.type]||tpl.verse;if(!T)continue;
+    s.auto=true;
+    s.lines=s.lines.map((ln,i)=>{const text=ln.map(g=>g.t).join(''),tl=T.lines[i%T.lines.length];
+      let off=0;const cs=[];for(const g of tl){if(g.c)cs.push([off,g.c.raw]);off+=g.t.length}
+      const tlen=Math.max(off,1),starts=[0];text.replace(/\s\S/g,(m,o)=>{starts.push(o+1)});
+      const pts=cs.map(([o,c])=>{const want=o/tlen*text.length;let best=starts[0];for(const st of starts)if(Math.abs(st-want)<Math.abs(best-want))best=st;
+        if(o>0&&o>=tlen-6)best=starts.at(-1);return [best,c]});
+      const out=[];let prev=0;const uniq=[];for(const p of pts){if(uniq.length&&uniq.at(-1)[0]===p[0])uniq[uniq.length-1]=p;else uniq.push(p)}
+      if(!uniq.length||uniq[0][0]>0)out.push({c:null,t:text.slice(0,uniq.length?uniq[0][0]:text.length)});
+      uniq.forEach(([p,c],k)=>out.push({c:{raw:c},t:text.slice(p,k+1<uniq.length?uniq[k+1][0]:text.length)}));
+      return out.filter((g,i)=>g.c||g.t||i===0)})}
+}
+
+/* ---------- state ---------- */
+let user=store.get('user',[]);
+let hist=store.get('hist',[]);
+let prefs=store.get('prefs',{fs:19,pl:false});
+let per=store.get('per',{});
+let songs=[],cur=null,shift=0,capo=0,speed=1;
+function load(){songs=[...BUILTIN.map(s=>({...s,own:false})),...user.map(s=>({...s,own:true}))].map(s=>{const p=parse(s.src);return {...s,...p,plain:p.secs.map(x=>x.lines?x.lines.map(l=>l.map(g=>g.t).join('')).join(' '):'').join(' ').toLowerCase()}})}
+
+/* ---------- recommendations ---------- */
+function recommend(n=3){
+  const now=Date.now(),recent=hist.slice(-5).map(h=>h.id),last=hist.at(-1)?.id;
+  const trans={};for(let i=1;i<hist.length;i++){if(hist[i].ts-hist[i-1].ts<3*3600e3){const k=hist[i-1].id+'>'+hist[i].id;trans[k]=(trans[k]||0)+1}}
+  const tagW={};recent.forEach((id,i)=>{const s=songs.find(x=>x.id===id);if(s)s.meta.tags.forEach(t=>tagW[t]=(tagW[t]||0)+1+i*.3)});
+  const count={};hist.forEach(h=>count[h.id]=(count[h.id]||0)+1);
+  return songs.filter(s=>s.id!==cur?.id).map(s=>{
+    let sc=0,why='';const tr=last?trans[last+'>'+s.id]||0:0;
+    if(tr){sc+=3*tr;why='często grasz ją po „'+(songs.find(x=>x.id===last)?.meta.title||'')+'”'}
+    const tw=s.meta.tags.reduce((a,t)=>a+(tagW[t]||0),0);sc+=tw;
+    if(!why&&tw){const t=s.meta.tags.filter(t=>tagW[t]).slice(0,2).join(', ');why='podobny klimat: '+t}
+    sc+=Math.min(count[s.id]||0,5)*.3;
+    const lp=hist.filter(h=>h.id===s.id).at(-1);if(lp&&now-lp.ts<2*3600e3)sc-=4;
+    if(!hist.length){sc=Math.random();why='na początek'}
+    if(!why)why=count[s.id]?'Twoja ulubiona':'jeszcze nie grana';
+    return {s,sc,why}}).sort((a,b)=>b.sc-a.sc).slice(0,n)}
+
+/* ---------- render ---------- */
+function li(s,sub,on){return `<li><button data-id="${esc(s.id)}" ${cur&&cur.id===s.id&&on?'aria-current="true"':''}>${esc(s.meta.title)}<small>${esc(sub)}</small></button></li>`}
+function side(){
+  const q=$('q').value.trim().toLowerCase();
+  $('songs').innerHTML=songs.filter(s=>!q||(s.meta.title+' '+s.meta.artist).toLowerCase().includes(q)||s.plain.includes(q))
+    .sort((a,b)=>a.meta.title.localeCompare(b.meta.title,'pl')).map(s=>li(s,s.meta.artist+(s.own?' · własna':''),1)).join('')||'<li class="note">Nic nie znaleziono.</li>';
+  $('recs').innerHTML=recommend().map(r=>li(r.s,r.why)).join('');
+  const fmt=new Intl.DateTimeFormat('pl',{weekday:'short',hour:'2-digit',minute:'2-digit'});
+  $('hist').innerHTML=hist.slice(-8).reverse().map(h=>{const s=songs.find(x=>x.id===h.id);return s?li(s,fmt.format(h.ts)):''}).join('')||'<li class="note">Jeszcze nic. Piosenka trafia tu po 45 s grania.</li>'}
+function song(){
+  const sh=shift-capo,pl=prefs.pl;
+  $('song').innerHTML=cur.secs.map(s=>{
+    if(s.type==='cmt')return `<p class="cmt">${esc(s.text)}</p>`;
+    return `<div class="sec ${s.type}${s.auto?' auto':''}">${s.type==='chorus'?'<div class="lab">Refren</div>':''}${s.lines.map(l=>`<div class="ln">${l.map(g=>`<span class="sg"><span class="c">${g.c?esc(showChord(g.c,sh,pl)):''}</span><span class="t">${esc(g.t)||(g.c?'&nbsp;':'')}</span></span>`).join('')}</div>`).join('')}</div>`}).join('');
+  $('tr').textContent=(shift>0?'+':'')+shift;$('spd').textContent=Math.round(speed*100)+'%';
+  $('nt').textContent=pl?'Notacja: PL (H)':'Notacja: INT (B)';
+  document.documentElement.style.setProperty('--fs',prefs.fs+'px');
+  per[cur.id]={shift,capo,speed};store.set('per',per)}
+function next(){
+  $('next').innerHTML=`<h3>Co dalej?</h3><div class="chips">${recommend().map(r=>`<button data-id="${esc(r.s.id)}">${esc(r.s.meta.title)} <span class="note">· ${esc(r.why)}</span></button>`).join('')}</div>`}
+let playTimer=null;
+function open(id){
+  const s=songs.find(x=>x.id===id)||songs[0];if(!s)return;
+  stop();$('clock').textContent='';$('pb').style.width='0';cur=s;const p=per[s.id]||{};shift=p.shift||0;speed=p.speed||1;
+  $('t').textContent=s.meta.title;
+  const d=s.meta.duration;$('meta').textContent=[s.meta.artist,s.meta.tempo?s.meta.tempo+' BPM':'',Math.floor(d/60)+':'+String(d%60).padStart(2,'0'),s.meta.tags.join(', ')].filter(Boolean).join(' · ');
+  document.documentElement.style.setProperty('--b',(s.meta.tempo?60/s.meta.tempo:.6)+'s');
+  $('ed').hidden=!s.own;song();next();side();window.scrollTo(0,0);$('side').classList.remove('open');
+  if(location.hash!=='#'+s.id)history.replaceState(null,'','#'+s.id);
+  clearTimeout(playTimer);playTimer=setTimeout(()=>mark(s.id),45000)}
+function mark(id){if(hist.at(-1)?.id===id&&Date.now()-hist.at(-1).ts<15*60e3)return;hist.push({id,ts:Date.now()});hist=hist.slice(-500);store.set('hist',hist);side();next()}
+
+/* ---------- autoscroll synced to song duration ---------- */
+let raf=0,t0=0,pos=0,lastSet=0,el=0;
+function range(){const top=$('song').getBoundingClientRect().top+scrollY-140;const end=$('song').getBoundingClientRect().bottom+scrollY-innerHeight*.55;return [Math.max(0,top),Math.max(top+1,end)]}
+function tick(t){
+  const dt=Math.min((t-(t0||t))/1000,.25);t0=t;el+=dt*speed;
+  if(Math.abs(scrollY-lastSet)>3)pos=scrollY;
+  const [a,b]=range(),v=(b-a)/cur.meta.duration;
+  if(pos<a)pos=Math.min(a,pos+v*8*dt*60);else pos+=v*speed*dt;
+  window.scrollTo(0,pos);lastSet=scrollY;
+  const f=Math.min(1,Math.max(0,(scrollY-a)/(b-a)));$('pb').style.width=f*100+'%';
+  const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+  $('clock').textContent=fmt(f*cur.meta.duration)+' / '+fmt(cur.meta.duration);
+  if(pos>=b){stop();mark(cur.id);return}
+  raf=requestAnimationFrame(tick)}
+function play(){if(raf)return stop();pos=scrollY;lastSet=scrollY;t0=0;raf=requestAnimationFrame(tick);$('play').textContent='❚❚ Pauza';$('ctl').classList.add('playing')}
+function stop(){cancelAnimationFrame(raf);raf=0;$('play').textContent='▶ Graj';$('ctl').classList.remove('playing')}
+
+/* ---------- editor ---------- */
+let editing=null;
+function edit(s){editing=s;$('dlgT').textContent=s?'Edytuj piosenkę':'Dodaj piosenkę';$('src').value=s?s.src:'{title: }\n{artist: }\n{duration: 3:00}\n{tempo: 100}\n{tags: ognisko}\n\n';$('del').hidden=!s;$('err').textContent='';$('dlg').showModal();$('src').focus()}
+$('frm').addEventListener('submit',e=>{
+  if(e.submitter?.value!=='save')return;
+  const src=$('src').value;const p=parse(src);
+  if(!p.secs.length){e.preventDefault();$('err').textContent='Nie widzę tekstu piosenki.';return}
+  const id=editing?editing.id:'u-'+Date.now().toString(36);
+  user=user.filter(u=>u.id!==id);user.push({id,src});store.set('user',user);load();open(id)});
+$('del').onclick=()=>{if(!editing)return;user=user.filter(u=>u.id!==editing.id);store.set('user',user);$('dlg').close();load();open(songs[0].id)};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;let t=await f.text();
+  if(!/\{title/i.test(t))t='{title: '+f.name.replace(/\.[^.]+$/,'')+'}\n'+t;$('src').value=t};
+
+/* ---------- wiring ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id)});
+$('q').oninput=side;
+$('play').onclick=play;
+$('sl').onclick=()=>{speed=Math.max(.5,+(speed-.05).toFixed(2));song()};
+$('sf').onclick=()=>{speed=Math.min(2,+(speed+.05).toFixed(2));song()};
+$('tu').onclick=()=>{shift=shift>=11?-11:shift+1;song()};
+$('td').onclick=()=>{shift=shift<=-11?11:shift-1;song()};
+$('fu').onclick=()=>{prefs.fs=Math.min(34,prefs.fs+2);store.set('prefs',prefs);song()};
+$('fd').onclick=()=>{prefs.fs=Math.max(14,prefs.fs-2);store.set('prefs',prefs);song()};
+$('nt').onclick=()=>{prefs.pl=!prefs.pl;store.set('prefs',prefs);song()};
+$('ed').onclick=()=>edit(cur);
+$('add').onclick=()=>edit(null);
+$('menu').onclick=()=>$('side').classList.toggle('open');
+$('clr').onclick=()=>{hist=[];store.set('hist',hist);side();next()};
+let lock=null;
+$('wl').onclick=async()=>{try{if(lock){await lock.release();lock=null;$('wl').textContent='Nie wygaszaj ekranu'}else{lock=await navigator.wakeLock.request('screen');$('wl').textContent='Ekran nie zgaśnie ✓'}}catch(e){$('wl').textContent='Niedostępne tutaj'}};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,dialog'))return;if(e.code==='Space'){e.preventDefault();play()}});
+addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==cur?.id)open(id)});
+load();open(location.hash.slice(1)||'hej-sokoly');
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
