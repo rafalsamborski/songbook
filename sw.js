@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline. Bump VERSION whenever any file changes.
-const VERSION = 'spiewnik-v7';
+const VERSION = 'spiewnik-v9';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const OPTIONAL = ['./library.json']; // may be missing
 
@@ -17,6 +17,13 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   // Pages: network first (fresh version), fall back to cache when offline.
+  // Song library: network first so new songs show up immediately, cache when offline.
+  if (new URL(req.url).pathname.endsWith('/library.json')) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
+      const copy = r.clone(); caches.open(VERSION).then(c => c.put('./library.json', copy)); return r;
+    }).catch(() => caches.match('./library.json')));
+    return;
+  }
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => {
       const copy = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return r;
